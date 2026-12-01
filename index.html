@@ -1286,7 +1286,255 @@ document.getElementById("btn-open-lb")?.addEventListener("click", () => {
 document.getElementById("btn-close-lb")?.addEventListener("click", () => {
   document.getElementById("leaderboard-modal").style.display = "none";
 });
+    (() => {
+  const SKILL_POOL = [
+    { id: "slash", name: "Trảm Nhanh", attackType: "Chém thường", dmg: 16, stat: "Tốc độ +1", sin: "Wrath", desc: "Tung một nhát chém gọn nhẹ vào mục tiêu.", isGreatBlade: false },
+    { id: "pierce", name: "Đâm Xuyên", attackType: "Đâm chính xác", dmg: 20, stat: "Xuyên giáp +10%", sin: "Lust", desc: "Đâm thẳng vào điểm yếu của đối thủ.", isGreatBlade: false },
+    { id: "guard_hit", name: "Phản Kích", attackType: "Đánh trả", dmg: 14, stat: "Giảm nhận 6 st", sin: "Sloth", desc: "Vừa phòng thủ vừa tung đòn phản công.", isGreatBlade: false },
+    { id: "great_blade", name: "Đại Đao Phát", attackType: "Đại đao càn quét", dmg: 38, stat: "Uy lực cực lớn", sin: "Wrath", desc: "Chiêu đại đao phát. Dùng quá 2 lần sẽ cooldown và không được dùng.", isGreatBlade: true }
+  ];
+
+  const battle = {
+    turn: 1,
+    poolMode: "không",
+    milestone: "bốc",
+    unitTag: "wuanz",
+    unitCount: 1,
+    playerHp: 100,
+    playerDodge: 2,
+    enemyHp: 100,
+    enemyCharges: 0,
+    hand: [],
+    selectedIdx: null,
+    lockedCard: null,
+    enemyLockedCard: null,
+    greatBladeUses: 0,
+    cooldowns: {}
+  };
+
+  function getAvailablePool() {
+    if (battle.poolMode === "không") {
+      return SKILL_POOL.filter((s) => !s.isGreatBlade);
+    }
+    return SKILL_POOL;
+  }
+
+  function drawThreeCards() {
+    const pool = getAvailablePool();
+    const cards = [];
+    for (let i = 0; i < 3; i++) {
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      const cdLeft = battle.cooldowns[pick.id] || 0;
+      cards.push({
+        ...pick,
+        uid: `${pick.id}_${battle.turn}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+        lockedOut: cdLeft > 0,
+        cdLeft
+      });
+    }
+    battle.hand = cards;
+    battle.selectedIdx = null;
+    battle.lockedCard = null;
+    battle.enemyLockedCard = null;
+    document.getElementById("skill-preview-box").style.display = "none";
+    document.getElementById("clash-result-box").style.display = "none";
+    document.getElementById("enemy-lock-status").textContent = "Đang chọn bài...";
+  }
+
+  function canSelectCard(card) {
+    if (battle.lockedCard) return false;
+    if (card.lockedOut || (battle.cooldowns[card.id] || 0) > 0) return false;
+    if (card.isGreatBlade && battle.greatBladeUses >= 2) return false;
+    return true;
+  }
+
+  function renderBattle() {
+    document.getElementById("turn-badge").textContent = `Lượt ${battle.turn}`;
+    document.getElementById("player-hp").textContent = `hp: ${Math.max(0, battle.playerHp)}`;
+    document.getElementById("player-dodge").textContent = `dodge: ${battle.playerDodge}`;
+    document.getElementById("player-unit-name").textContent = `${battle.unitTag} (${battle.unitCount})`;
+    document.getElementById("enemy-hp").textContent = `hp: ${Math.max(0, battle.enemyHp)}`;
+    document.getElementById("enemy-charges").textContent = `charges: ${battle.enemyCharges}`;
+
+    const row = document.getElementById("hand-cards-row");
+    row.innerHTML = "";
+
+    battle.hand.forEach((card, idx) => {
+      const div = document.createElement("div");
+      const isLockedCard = battle.lockedCard && battle.lockedCard.uid === card.uid;
+      const isDisabled = !canSelectCard(card) && !isLockedCard;
+
+      div.style.cssText = `
+        width:92px; min-height:112px; padding:8px; border-radius:8px;
+        border:2px solid ${battle.selectedIdx === idx ? "#2b8cff" : "#111"};
+        background:${isLockedCard ? "#222" : isDisabled ? "#ddd" : "#fff"};
+        color:${isLockedCard ? "#fff" : "#111"};
+        opacity:${isDisabled ? "0.55" : "1"};
+        cursor:${isDisabled ? "not-allowed" : "pointer"};
+        font-size:12px; display:flex; flex-direction:column; justify-content:space-between;
+      `;
+
+      if (isLockedCard) {
+        div.innerHTML = `<div style="font-weight:bold;">ĐÃ ÚP</div><div>${card.name}</div><div style="font-size:11px;">Đã khoá</div>`;
+      } else {
+        const cdText = card.isGreatBlade && battle.greatBladeUses >= 2
+          ? "CD: Quá 2 lần"
+          : (battle.cooldowns[card.id] > 0 ? `CD: ${battle.cooldowns[card.id]} lượt` : "");
+        div.innerHTML = `
+          <div style="font-weight:bold;">${card.name}</div>
+          <div>st: ${card.dmg}</div>
+          <div style="color:#c1121f; font-size:11px;">${cdText}</div>
+        `;
+      }
+
+      div.addEventListener("click", () => {
+        if (battle.lockedCard) return;
+        if (!canSelectCard(card)) {
+          alert("Lá bài này đang trong cooldown hoặc không thể dùng.");
+          return;
+        }
+        battle.selectedIdx = idx;
+        const box = document.getElementById("skill-preview-box");
+        document.getElementById("preview-attack-type").textContent = `${card.name} — ${card.attackType}`;
+        document.getElementById("preview-desc").textContent = card.desc;
+        document.getElementById("preview-dmg").textContent = `${card.dmg} (sin: ${card.sin}, ${card.stat})`;
+        box.style.display = "block";
+        renderBattle();
+      });
+
+      row.appendChild(div);
+    });
+  }
+
+  function resolveClash() {
+    const pCard = battle.lockedCard;
+    const eCard = battle.enemyLockedCard;
+    if (!pCard || !eCard) return;
+
+    const pWins = pCard.dmg >= eCard.dmg;
+    const loserSide = pWins ? "enemy" : "player";
+    const dmgTaken = Math.abs(pCard.dmg - eCard.dmg) || 10;
+
+    if (loserSide === "enemy") {
+      battle.enemyHp = Math.max(0, battle.enemyHp - dmgTaken);
+      battle.enemyCharges += 1;
+    } else {
+      battle.playerHp = Math.max(0, battle.playerHp - dmgTaken);
+    }
+
+    if (pCard.isGreatBlade) {
+      battle.greatBladeUses += 1;
+      if (battle.greatBladeUses > 2) {
+        battle.cooldowns[pCard.id] = 2;
+      }
+    }
+
+    if (!pWins && battle.lockedCard) {
+      battle.hand = battle.hand.filter((c) => c.uid !== battle.lockedCard.uid);
+      battle.lockedCard = null;
+    }
+
+    const box = document.getElementById("clash-result-box");
+    document.getElementById("clash-compare-body").innerHTML = `
+      <div><b>Bạn (${battle.unitTag}):</b> ${pCard.name} | st: <b>${pCard.dmg}</b> | thông số: ${pCard.stat} (${pCard.sin}) | cách đánh: ${pCard.attackType}</div>
+      <div><b>Địch:</b> ${eCard.name} | st: <b>${eCard.dmg}</b> | thông số: ${eCard.stat} (${eCard.sin}) | cách đánh: ${eCard.attackType}</div>
+    `;
+    document.getElementById("clash-outcome-text").textContent = pWins
+      ? `Địch thua chiêu -> lá địch biến mất, địch mất ${dmgTaken} máu!`
+      : `Bạn thua chiêu -> lá của bạn biến mất, bạn mất ${dmgTaken} máu!`;
+    box.style.display = "block";
+    renderBattle();
+  }
+
+  document.getElementById("btn-lock-card")?.addEventListener("click", () => {
+    if (battle.lockedCard) return;
+    if (battle.selectedIdx === null || !battle.hand[battle.selectedIdx]) {
+      return alert("Hãy bấm chọn 1 lá bài trước khi khoá.");
+    }
+    const chosen = battle.hand[battle.selectedIdx];
+    if (!canSelectCard(chosen)) {
+      return alert("Lá bài này đang cooldown hoặc không dùng được.");
+    }
+
+    battle.lockedCard = chosen;
+    document.getElementById("skill-preview-box").style.display = "none";
+
+    const enemyPool = getAvailablePool();
+    battle.enemyLockedCard = enemyPool[Math.floor(Math.random() * enemyPool.length)];
+    document.getElementById("enemy-lock-status").textContent = "Địch đã úp 1 lá";
+
+    renderBattle();
+    resolveClash();
+  });
+
+  document.getElementById("btn-next-turn")?.addEventListener("click", () => {
+    battle.turn += 1;
+    Object.keys(battle.cooldowns).forEach((k) => {
+      if (battle.cooldowns[k] > 0) battle.cooldowns[k] -= 1;
+    });
+    drawThreeCards();
+    renderBattle();
+  });
+
+  drawThreeCards();
+  renderBattle();
+})();
+
 </script>
+  <div id="battle-board" style="position:relative; min-height:520px; padding:12px; border:1px solid #444; border-radius:8px; background:#f7f7f7; color:#111;">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+    <div style="background:#111; color:#fff; padding:8px 10px; border-radius:6px; min-width:150px;">
+      <div id="enemy-name" style="font-weight:bold;">tên địch</div>
+      <div id="enemy-res">resistances: ...</div>
+      <div id="enemy-sin">sin aff: ...</div>
+      <div id="enemy-lock-status" style="margin-top:4px; font-size:12px; color:#ffd166;">Đang chọn bài...</div>
+    </div>
+
+    <div style="width:72px; height:88px; border:3px solid #2b8cff; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:bold; color:#2b8cff;">
+      <span id="turn-badge">Lượt 1</span>
+    </div>
+
+    <div style="background:#111; color:#fff; padding:8px 10px; border-radius:6px; min-width:150px; text-align:right;">
+      <div id="enemy-hp">hp: 100</div>
+      <div id="enemy-charges">charges: 0</div>
+    </div>
+  </div>
+
+  <div id="skill-preview-box" style="display:none; margin:16px auto; max-width:360px; padding:12px; border:3px solid #2b8cff; border-radius:8px; background:#fff;">
+    <div style="background:#111; color:#fff; padding:4px 8px; display:inline-block; font-weight:bold;">cách tấn công:</div>
+    <div id="preview-attack-type" style="margin-top:6px; font-weight:bold;"></div>
+    <div id="preview-desc" style="margin-top:4px; font-size:13px;"></div>
+    <div style="margin-top:8px; background:#111; color:#fff; padding:4px 8px; display:inline-block; font-weight:bold;">công: <span id="preview-dmg">0</span></div>
+  </div>
+
+  <div id="clash-result-box" style="display:none; margin:14px auto; max-width:440px; padding:12px; border:2px solid #111; border-radius:8px; background:#fff;">
+    <div style="font-weight:bold; margin-bottom:8px;">Kết quả đối đầu 2 chiêu</div>
+    <div id="clash-compare-body" style="font-size:13px; line-height:1.5;"></div>
+    <div id="clash-outcome-text" style="margin-top:8px; font-weight:bold; color:#c1121f;"></div>
+    <button type="button" id="btn-next-turn" style="margin-top:10px; padding:6px 12px;">Lượt tiếp theo</button>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:24px; gap:12px; flex-wrap:wrap;">
+    <div>
+      <div style="background:#111; color:#fff; padding:6px 10px; border-radius:6px; display:inline-block; margin-bottom:8px;">
+        <div id="player-hp">hp: 100</div>
+        <div id="player-dodge">dodge: 2</div>
+      </div>
+
+      <div id="hand-cards-row" style="display:flex; gap:8px;"></div>
+    </div>
+
+    <div style="text-align:right;">
+      <button type="button" id="btn-lock-card" style="background:#111; color:#fff; padding:8px 14px; border:none; border-radius:6px; font-weight:bold; margin-bottom:8px;">khoá</button>
+      <div style="background:#111; color:#fff; padding:8px 10px; border-radius:6px; min-width:155px;">
+        <div id="player-unit-name" style="font-weight:bold;">wuanz</div>
+        <div id="player-res">resistances: ...</div>
+        <div id="player-sin">sin affinity: ...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
 
 </body>
 </html>
