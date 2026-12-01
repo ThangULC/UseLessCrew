@@ -16,5 +16,9 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "id": "ULC",
+  "description": "My own game to play with my friends",
+  "iarc_rating_id": "15",
+  "prefer_related_applications": false
 }
