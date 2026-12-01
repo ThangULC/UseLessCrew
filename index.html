@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UseLessCrew Multiplayer</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Trebuchet MS", Arial, sans-serif;
+      background: #0d0f14;
+      color: #f3f4f6;
+      min-height: 100vh;
+    }
+    .mc-font {
+      font-family: "Minecraft", "Press Start 2P", "Courier New", monospace;
+      letter-spacing: 0.2px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: #171b24;
+      border-bottom: 1px solid #2b3242;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand { font-weight: bold; font-size: 18px; color: #facc15; letter-spacing: 0.5px; }
+    .turn-info { font-size: 13px; color: #cbd5e1; }
+    .btn {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      background: #2563eb;
+      color: #fff;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-warn { background: #d97706; }
+    .btn-green { background: #16a34a; }
+    .btn-red { background: #dc2626; }
+
+    .lobby {
+      margin: 12px;
+      background: #151922;
+      border: 1px solid #293040;
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    input, select {
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid #374151;
+      background: #0d1016;
+      color: #f8fafc;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.2fr 0.85fr 0.95fr;
+      gap: 12px;
+      padding: 0 12px 12px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: #151922;
+      border: 1px solid #293040;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .panel h3 { margin: 0 0 10px; font-size: 15px; color: #93c5fd; }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (min-width: 520px) {
+      .cards-grid {
+        grid-template-columns: repeat(auto-fill, minmax(154px, 1fr));
+      }
+    }
+
+    /* Lá bài phong cách trang cổ điển có góc cuộn & màu theo hệ (Sin) */
+    .page-card {
+      --accent: #facc15;
+      --glow: rgba(250, 204, 21, 0.35);
+      --tint: rgba(250, 204, 21, 0.14);
+      position: relative;
+      overflow: hidden;
+      min-width: 0;
+      width: 100%;
+      background:
+        linear-gradient(180deg, var(--tint) 0%, rgba(10, 12, 18, 0.94) 48%, rgba(8, 10, 15, 0.98) 100%);
+      border: 2px solid var(--accent);
+      border-radius: 10px 10px 26px 10px;
+      padding: 11px 10px 10px;
+      min-height: 215px;
+      text-align: center;
+      color: #f8fafc;
+      cursor: pointer;
+      box-shadow: 0 0 12px var(--glow), inset 0 0 14px rgba(0, 0, 0, 0.65);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .page-card.sin-pride {
+      --accent: #1d4ed8;
+      --glow: rgba(29, 78, 216, 0.45);
+      --tint: rgba(29, 78, 216, 0.18);
+    }
+    .page-card.sin-envy {
+      --accent: #a855f7;
+      --glow: rgba(168, 85, 247, 0.42);
+      --tint: rgba(168, 85, 247, 0.16);
+    }
+    .page-card.sin-wrath {
+      --accent: #ef4444;
+      --glow: rgba(239, 68, 68, 0.42);
+      --tint: rgba(239, 68, 68, 0.16);
+    }
+    .page-card.sin-gloom {
+      --accent: #7dd3fc;
+      --glow: rgba(125, 211, 252, 0.38);
+      --tint: rgba(125, 211, 252, 0.15);
+    }
+    .page-card.sin-gluttony {
+      --accent: #86efac;
+      --glow: rgba(134, 239, 172, 0.38);
+      --tint: rgba(134, 239, 172, 0.15);
+    }
+    .page-card.sin-greed {
+      --accent: #15803d;
+      --glow: rgba(21, 128, 61, 0.44);
+      --tint: rgba(21, 128, 61, 0.18);
+    }
+    .page-card.sin-sloth {
+      --accent: #facc15;
+      --glow: rgba(250, 204, 21, 0.38);
+      --tint: rgba(250, 204, 21, 0.15);
+    }
+    .page-card.sin-lust {
+      --accent: #ea580c;
+      --glow: rgba(234, 88, 12, 0.44);
+      --tint: rgba(234, 88, 12, 0.18);
+    }
+
+    .page-card::before {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border: 1px solid var(--accent);
+      border-radius: 7px 7px 20px 7px;
+      opacity: 0.55;
+      pointer-events: none;
+    }
+    .page-card::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 20px;
+      height: 20px;
+      background: linear-gradient(135deg, var(--accent) 46%, rgba(255, 255, 255, 0.15) 50%, #0d0f14 54%);
+      border-top-left-radius: 6px;
+      pointer-events: none;
+    }
+    .page-card:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 0 18px var(--glow), inset 0 0 16px rgba(0, 0, 0, 0.6);
+    }
+    .page-card.selected {
+      outline: 3px solid #ffffff;
+      box-shadow: 0 0 22px var(--accent);
+    }
+    .page-card:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      filter: grayscale(0.35);
+    }
+
+    .card-title-box {
+      position: relative;
+      z-index: 1;
+      min-width: 0;
+      width: 100%;
+    }
+    .card-en-name {
+      font-size: 9.5px;
+      font-weight: bold;
+      color: #f8fafc;
+      text-shadow: 0 0 8px var(--glow);
+      line-height: 1.35;
+      margin-bottom: 4px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .card-vi-name {
+      font-size: 8px;
+      color: #cbd5e1;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .card-sigil-wrap {
+      position: relative;
+      z-index: 1;
+      margin: 4px auto;
+      width: 74px;
+      height: 74px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .card-sigil-img {
+      width: 72px;
+      height: 72px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--accent);
+      box-shadow: 0 0 10px var(--glow);
+      background: #0b0e14;
+    }
+    .card-sigil-svg {
+      width: 68px;
+      height: 68px;
+      stroke: var(--accent);
+      filter: drop-shadow(0 0 6px var(--glow));
+    }
+
+    .card-footer {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 4px;
+      width: 100%;
+      padding-right: 16px;
+      min-width: 0;
+    }
+    .card-dmg-corner {
+      font-size: 9.5px;
+      font-weight: bold;
+      color: var(--accent);
+      text-shadow: 0 0 8px rgba(0, 0, 0, 0.95);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .card-status-corner {
+      font-size: 7.5px;
+      color: #cbd5e1;
+      text-align: right;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      min-width: 0;
+    }
+
+    .inspect-card {
+      background: #0f131b;
+      border: 1px solid #2d3548;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    .inspect-head {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #232938;
+    }
+    .inspect-thumb {
+      width: 52px;
+      height: 52px;
+      border-radius: 7px;
+      object-fit: cover;
+      border: 1px solid #475569;
+      background: #090b10;
+      flex-shrink: 0;
+    }
+    .inspect-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 0;
+      border-bottom: 1px dashed #202635;
+    }
+    .inspect-row:last-child { border-bottom: none; }
+    .inspect-label { color: #94a3b8; }
+    .inspect-val { color: #f8fafc; font-weight: bold; text-align: right; }
+
+    .char-box {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .avatar {
+      width: 64px;
+      height: 64px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 2px solid #475569;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .hp-bar {
+      width: 100%;
+      height: 12px;
+      background: #334155;
+      border-radius: 6px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+    .hp-fill { height: 100%; background: #22c55e; transition: width 0.2s; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .stat-box {
+      background: #11151d;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid #262d3d;
+    }
+    .third-slot {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      background: #11151d;
+      border: 1px dashed #334155;
+    }
+    .log {
+      margin-top: 12px;
+      background: #0f1218;
+      border: 1px solid #262d3d;
+      border-radius: 8px;
+      padding: 10px;
+      max-height: 210px;
+      overflow-y: auto;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .dodge-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 99;
+    }
+    .dodge-box {
+      background: #1b202c;
+      border: 2px solid #38bdf8;
+      border-radius: 12px;
+      padding: 16px;
+      max-width: 360px;
+      width: 100%;
+    }
+    .dodge-box h4 { margin: 0 0 8px; color: #facc15; }
+    .dodge-box p { margin: 0 0 14px; font-size: 13px; line-height: 1.45; }
+    .dodge-actions { display: flex; gap: 10px; justify-content: flex-end; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">UseLessCrew</div>
+    <div class="turn-info" id="turnInfo">Turn 1 | Chưa kết nối phòng</div>
+    <div>
+      <button class="btn" id="lockBtn" onclick="lockMyCard()">Khóa bài của tôi</button>
+      <button class="btn btn-warn" onclick="requestReset()">Chơi lại</button>
+    </div>
+  </header>
+
+  <div class="lobby">
+    <span>Vai trò:</span>
+    <select id="roleSelect" onchange="changeRole()">
+      <option value="wuanz">Wuanz (Chủ phòng)</option>
+      <option value="tyra">tyra (Khách vào phòng)</option>
+    </select>
+    <span>Mã phòng:</span>
+    <input id="roomInput" type="text" placeholder="vd: crew-123" />
+    <button class="btn btn-green" id="connectBtn" onclick="connectRoom()">Tạo / Vào phòng</button>
+    <span id="connStatus" style="color:#94a3b8;">Offline</span>
+  </div>
+
+  <div class="layout">
+    <div class="panel" id="cardsPanel"></div>
+    <div class="panel">
+      <h3>Chi tiết lá bài</h3>
+      <div id="inspectPanel"></div>
+    </div>
+    <div class="panel">
+      <h3>Nhân vật, Thông số &amp; Kháng</h3>
+      <div id="rightPanel"></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin: 0 12px 12px;">
+    <h3>Nhật ký trận đấu</h3>
+    <div class="log" id="logBox"></div>
+  </div>
+
+  <div class="dodge-modal" id="dodgeModal">
+    <div class="dodge-box">
+      <h4>Wuanz bị trúng đòn - Có Né không?</h4>
+      <p id="dodgeDesc"></p>
+      <div class="dodge-actions">
+        <button class="btn btn-green" onclick="answerDodge(true)">Né (mất 1 Dodge)</button>
+        <button class="btn btn-red" onclick="answerDodge(false)">Không né (nhận ST)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SIN_COLOR_MAP = {
+      Pride: { cls: "sin-pride", label: "Xanh nước biển đậm" },
+      Envy: { cls: "sin-envy", label: "Tím" },
+      Wrath: { cls: "sin-wrath", label: "Đỏ" },
+      Gloom: { cls: "sin-gloom", label: "Xanh nước biển nhạt" },
+      Gluttony: { cls: "sin-gluttony", label: "Xanh lá cây nhạt" },
+      Greed: { cls: "sin-greed", label: "Xanh lá cây đậm" },
+      Sloth: { cls: "sin-sloth", label: "Vàng" },
+      Lust: { cls: "sin-lust", label: "Cam đậm" }
+    };
+
+    const WUANZ_SKILLS = [
+      {
+        id: "w1",
+        enName: "Windbreaking-Kick",
+        viName: "Đá Xoáy Gió",
+        attackStyle: "ra sau",
+        img: "./images/w1.png",
+        dmg: 10,
+        type: "Slash",
+        sin: "Pride",
+        isUlt: false,
+        dodgeable: false
+      },
+      {
+        id: "w2",
+        enName: "Waving with Wind",
+        viName: "Lượn Sóng Quân",
+        attackStyle: "Toàn diện",
+        img: "./images/w2.png",
+        dmg: 15,
+        type: "Slash",
+        sin: "Pride",
+        isUlt: false,
+        dodgeable: false,
+        vanish: true
+      },
+      {
+        id: "w3",
+        enName: "Two Turns To Again",
+        viName: "2 lần đi lại",
+        attackStyle: "bầu trời",
+        img: "./images/w3.png",
+        dmg: 13,
+        type: "Slash",
+        sin: "Sloth",
+        isUlt: false,
+        dodgeable: false
+      },
+      {
+        id: "w4",
+        enName: "Piercing Slash",
+        viName: "Nhát xuyên tâm",
+        attackStyle: "xuyên",
+        img: "./images/w4.png",
+        dmg: 15,
+        type: "Slash",
+        sin: "Greed",
+        isUlt: false,
+        dodgeable: false
+      },
+      {
+        id: "w5",
+        enName: "First Blading",
+        viName: "Đại đao phát",
+        attackStyle: "Toàn diện",
+        img: "./images/w5.png",
+        dmg: 10,
+        critBonus: 50,
+        type: "Slash",
+        sin: "Wrath",
+        isUlt: true,
+        dodgeable: false
+      }
+    ];
+
+    const TYRA_SKILLS = [
+      {
+        id: "t1",
+        enName: "Light Of Electric",
+        viName: "Lôi quang sứ",
+        attackStyle: "linh hoạt",
+        img: "./images/t1.png",
+        dmg: 13,
+        bonusAbove3: 4,
+        cost: 0,
+        type: "Pierce",
+        sin: "Sloth",
+        isUlt: false,
+        dodgeable: true
+      },
+      {
+        id: "t2",
+        enName: "Judgement Shield",
+        viName: "Khiên Phán Sét",
+        attackStyle: "chặn đòn",
+        img: "./images/t2.png",
+        dmg: 10,
+        cost: 1,
+        type: "Block",
+        sin: "Sloth",
+        isUlt: false,
+        dodgeable: false,
+        isBlock: true
+      },
+      {
+        id: "t3",
+        enName: "Powered Electric",
+        viName: "Sét bùng nổ",
+        attackStyle: "sát thương",
+        img: "./images/t3.png",
+        dmg: 24,
+        cost: 3,
+        type: "Pierce",
+        sin: "Gluttony",
+        isUlt: false,
+        dodgeable: false
+      },
+      {
+        id: "t4",
+        enName: "Sneak Shocking",
+        viName: "Lùng Diệt Sát",
+        attackStyle: "ra sau",
+        img: "./images/t4.png",
+        dmg: 10,
+        bonusAbove3: 5,
+        cost: 0,
+        type: "Pierce",
+        sin: "Pride",
+        isUlt: false,
+        dodgeable: true
+      },
+      {
+        id: "t5",
+        enName: "The Welcome For Storm",
+        viName: "Điện quang giáng thế",
+        attackStyle: "Sát Thương Áp Đảo",
+        img: "./images/t5.png",
+        dmg: 80,
+        cost: 5,
+        type: "Pierce",
+        sin: "Wrath",
+        isUlt: true,
+        dodgeable: false
+      }
+    ];
+
+    let myRole = "wuanz";
+    let peer = null;
+    let conn = null;
+    let pendingDodgeContext = null;
+
+    let state;
+    let localPick = { w: "w1", t: "t1", lockedW: false, lockedT: false };
+
+    function createInitialState() {
+      return {
+        turn: 1,
+        phase: "pick",
+        logs: ["Bắt đầu trận UseLessCrew. Bấm vào lá bài để xem chi tiết bên phải, chọn bài rồi bấm Khóa bài của tôi."],
+        wuanz: {
+          name: "Wuanz",
+          img: "./images/wuanz.jpeg",
+          hp: 100,
+          maxHp: 100,
+          speed: 1,
+          rank: "1st",
+          dodges: 5,
+          repeatSkill: null,
+          repeatCount: 0,
+          lockout: {},
+          resType: { Slash: 0, Pierce: -5, Blunt: 3 },
+          resSin: { Pride: -2, Greed: -2, Gloom: -3, Lust: 3, Envy: 3, Wrath: -2, Sloth: 0, Gluttony: 0 }
+        },
+        tyra: {
+          name: "tyra",
+          img: "./images/tyra.jpeg",
+          hp: 200,
+          maxHp: 200,
+          speed: 2,
+          rank: "2nd",
+          charges: 3,
+          repeatSkill: null,
+          repeatCount: 0,
+          lockout: {},
+          resType: { Slash: 2, Pierce: 3, Blunt: 2 },
+          resSin: { Pride: -3, Sloth: -3, Wrath: 8, Lust: 2, Greed: 2, Gloom: 0, Gluttony: 0, Envy: 0 }
+        }
+      };
+    }
+
+    function pushLog(msg) {
+      state.logs.unshift(msg);
+      if (state.logs.length > 80) state.logs.pop();
+    }
+
+    function canUseSkill(charObj, skill, isTyra) {
+      if (skill.isUlt && state.turn < 5) return { ok: false, reason: "Ult T5+" };
+      if ((charObj.lockout[skill.id] || 0) > 0) return { ok: false, reason: `CD ${charObj.lockout[skill.id]}t` };
+      if (isTyra && (skill.cost || 0) > charObj.charges) return { ok: false, reason: `${skill.cost} Chg` };
+      return { ok: true, reason: "Sẵn sàng" };
+    }
+
+    function applyUsageCooldown(charObj, skill) {
+      if (charObj.repeatSkill === skill.id) {
+        charObj.repeatCount += 1;
+      } else {
+        charObj.repeatSkill = skill.id;
+        charObj.repeatCount = 1;
+      }
+      if (charObj.repeatCount >= 2) {
+        charObj.lockout[skill.id] = 2;
+        charObj.repeatCount = 0;
+        charObj.repeatSkill = null;
+      }
+    }
+
+    function calcDamage(rawDmg, skill, target, overrideTypeZero) {
+      const typeMod = overrideTypeZero ? 0 : (target.resType[skill.type] || 0);
+      const sinMod = target.resSin[skill.sin] || 0;
+      return Math.max(0, rawDmg + typeMod + sinMod);
+    }
+
+    function endTurnAndSync() {
+      state.turn += 1;
+      state.phase = "pick";
+      localPick.lockedW = false;
+      localPick.lockedT = false;
+
+      for (const k of Object.keys(state.wuanz.lockout)) {
+        if (state.wuanz.lockout[k] > 0) state.wuanz.lockout[k] -= 1;
+      }
+      for (const k of Object.keys(state.tyra.lockout)) {
+        if (state.tyra.lockout[k] > 0) state.tyra.lockout[k] -= 1;
+      }
+
+      broadcastState();
+      render();
+    }
+
+    function resolveAfterDodgeDecision(didDodge) {
+      const ctx = pendingDodgeContext;
+      pendingDodgeContext = null;
+      if (!ctx) return;
+
+      let msg = ctx.baseMsg;
+      if (didDodge) {
+        state.wuanz.dodges -= 1;
+        msg += `Wuanz chọn NÉ (mất vĩnh viễn 1 Dodge, còn ${state.wuanz.dodges}).`;
+      } else {
+        const finalToWuanz = calcDamage(ctx.tDmg, ctx.tSkill, state.wuanz, false);
+        state.wuanz.hp = Math.max(0, state.wuanz.hp - finalToWuanz);
+        state.tyra.charges += 1;
+        msg += `Wuanz không né, nhận ${finalToWuanz} ST; tyra đánh trúng hồi +1 Charge (hiện có ${state.tyra.charges}).`;
+      }
+
+      pushLog(msg);
+      endTurnAndSync();
+    }
+
+    function answerDodge(didDodge) {
+      document.getElementById("dodgeModal").style.display = "none";
+      if (myRole === "wuanz") {
+        resolveAfterDodgeDecision(didDodge);
+      } else if (conn && conn.open) {
+        conn.send({ type: "dodge_choice", didDodge });
+      }
+    }
+
+    function resolveClash(wId, tId) {
+      const wSkill = WUANZ_SKILLS.find(s => s.id === wId);
+      const tSkill = TYRA_SKILLS.find(s => s.id === tId);
+
+      const bonusEligibleAbove3 = state.tyra.charges > 3;
+      if ((tSkill.cost || 0) > 0) {
+        state.tyra.charges -= tSkill.cost;
+      }
+
+      applyUsageCooldown(state.wuanz, wSkill);
+      applyUsageCooldown(state.tyra, tSkill);
+
+      let wDmg = wSkill.dmg;
+      if (wSkill.critBonus && Math.random() < 0.6) wDmg += wSkill.critBonus;
+
+      let tDmg = tSkill.dmg;
+      if (tSkill.bonusAbove3 && bonusEligibleAbove3) tDmg += tSkill.bonusAbove3;
+      if (tSkill.id === "t5") state.tyra.charges = 0;
+
+      let wWins = true;
+      if (wSkill.isUlt && !tSkill.isUlt) wWins = true;
+      else if (!wSkill.isUlt && tSkill.isUlt) wWins = false;
+      else if (wSkill.isUlt && tSkill.isUlt) wWins = Math.random() < 0.5;
+      else {
+        if (tSkill.id === "t3" && wSkill.id !== "w3") wWins = false;
+        else if (tSkill.id === "t3" && wSkill.id === "w3") wWins = Math.random() < 0.2;
+        else if (tSkill.id === "t1" && wSkill.id === "w1") wWins = Math.random() < 0.4;
+        else if (tSkill.id === "t1" && wSkill.id === "w3") wWins = true;
+        else if (tSkill.id === "t1" && ["w2", "w4"].includes(wSkill.id)) wWins = false;
+        else if (tSkill.id === "t4" && ["w3", "w4"].includes(wSkill.id)) wWins = false;
+        else if (tSkill.id === "t4" && wSkill.id === "w2") wWins = true;
+        else wWins = state.wuanz.speed < state.tyra.speed;
+      }
+
+      const wLabel = `${wSkill.enName} (${wSkill.viName})`;
+      const tLabel = `${tSkill.enName} (${tSkill.viName})`;
+      let baseMsg = `[Turn ${state.turn}] Wuanz "${wLabel}" vs tyra "${tLabel}". `;
+
+      if (wWins) {
+        const finalToTyra = calcDamage(wDmg, wSkill, state.tyra, Boolean(tSkill.isBlock));
+        state.tyra.hp = Math.max(0, state.tyra.hp - finalToTyra);
+        pushLog(baseMsg + `Wuanz thắng clash, gây ${finalToTyra} ST lên tyra.`);
+        endTurnAndSync();
+        return;
+      }
+
+      if (wSkill.vanish) {
+        baseMsg += `tyra thắng clash, Wuanz kích hoạt Vanish (không nhận ST). `;
+        pushLog(baseMsg);
+        endTurnAndSync();
+        return;
+      }
+
+      if (tSkill.dodgeable && state.wuanz.dodges > 0) {
+        state.phase = "waiting_dodge";
+        pendingDodgeContext = { baseMsg, tDmg, tSkill };
+        broadcastState();
+        render();
+        if (myRole === "wuanz") {
+          openDodgeModal(baseMsg, tDmg, tSkill);
+        } else if (conn && conn.open) {
+          conn.send({ type: "ask_wuanz_dodge", baseMsg, tDmg, tSkillId: tSkill.id });
+        }
+        return;
+      }
+
+      const finalToWuanz = calcDamage(tDmg, tSkill, state.wuanz, false);
+      state.wuanz.hp = Math.max(0, state.wuanz.hp - finalToWuanz);
+      state.tyra.charges += 1;
+      pushLog(baseMsg + `tyra đánh trúng, gây ${finalToWuanz} ST lên Wuanz và hồi +1 Charge (hiện có ${state.tyra.charges}).`);
+      endTurnAndSync();
+    }
+
+    function openDodgeModal(baseMsg, tDmg, tSkill) {
+      document.getElementById("dodgeDesc").textContent =
+        `${baseMsg}Đòn "${tSkill.enName} - ${tSkill.viName}" có thể né (ST tính ${tDmg}). Bạn còn ${state.wuanz.dodges} Dodge vĩnh viễn.`;
+      document.getElementById("dodgeModal").style.display = "flex";
+    }
+
+    function lockMyCard() {
+      if (state.phase !== "pick") return;
+      if (myRole === "wuanz") {
+        const sk = WUANZ_SKILLS.find(s => s.id === localPick.w);
+        const chk = canUseSkill(state.wuanz, sk, false);
+        if (!chk.ok) { alert(chk.reason); return; }
+        localPick.lockedW = true;
+        if (conn && conn.open) {
+          conn.send({ type: "lock_pick", role: "wuanz", skillId: localPick.w });
+        }
+        checkBothLockedAsHost();
+      } else {
+        const sk = TYRA_SKILLS.find(s => s.id === localPick.t);
+        const chk = canUseSkill(state.tyra, sk, true);
+        if (!chk.ok) { alert(chk.reason); return; }
+        localPick.lockedT = true;
+        if (conn && conn.open) {
+          conn.send({ type: "lock_pick", role: "tyra", skillId: localPick.t });
+        }
+      }
+      render();
+    }
+
+    function checkBothLockedAsHost() {
+      if (myRole !== "wuanz") return;
+      if (localPick.lockedW && localPick.lockedT) {
+        resolveClash(localPick.w, localPick.t);
+      }
+    }
+
+    function requestReset() {
+      if (myRole === "wuanz") {
+        state = createInitialState();
+        localPick = { w: "w1", t: "t1", lockedW: false, lockedT: false };
+        broadcastState();
+        render();
+      } else if (conn && conn.open) {
+        conn.send({ type: "reset_request" });
+      }
+    }
+
+    function broadcastState() {
+      if (conn && conn.open) {
+        conn.send({ type: "state_sync", state });
+      }
+    }
+
+    function changeRole() {
+      myRole = document.getElementById("roleSelect").value;
+      render();
+    }
+
+    function connectRoom() {
+      const code = document.getElementById("roomInput").value.trim();
+      if (!code) { alert("Nhập mã phòng trước (vd: crew-123)."); return; }
+
+      if (peer) peer.destroy();
+      myRole = document.getElementById("roleSelect").value;
+      const peerId = myRole === "wuanz" ? `uselesscrew-host-${code}` : null;
+
+      peer = peerId ? new Peer(peerId) : new Peer();
+      document.getElementById("connStatus").textContent = "Đang kết nối...";
+
+      peer.on("open", () => {
+        if (myRole === "wuanz") {
+          document.getElementById("connStatus").textContent = `Phòng "${code}" sẵn sàng, chờ tyra vào...`;
+          peer.on("connection", c => {
+            conn = c;
+            setupConnEvents();
+            document.getElementById("connStatus").textContent = `Đã nối với tyra (${code})`;
+            broadcastState();
+          });
+        } else {
+          conn = peer.connect(`uselesscrew-host-${code}`);
+          setupConnEvents();
+        }
+      });
+
+      peer.on("error", err => {
+        document.getElementById("connStatus").textContent = "Lỗi kết nối: " + err.type;
+      });
+    }
+
+    function setupConnEvents() {
+      conn.on("open", () => {
+        document.getElementById("connStatus").textContent = "Đã kết nối multiplayer";
+      });
+
+      conn.on("data", msg => {
+        if (!msg || !msg.type) return;
+
+        if (msg.type === "state_sync") {
+          state = msg.state;
+          if (state.phase === "pick") {
+            localPick.lockedW = false;
+            localPick.lockedT = false;
+            document.getElementById("dodgeModal").style.display = "none";
+          }
+          render();
+        } else if (msg.type === "lock_pick" && myRole === "wuanz") {
+          if (msg.role === "tyra") {
+            localPick.t = msg.skillId;
+            localPick.lockedT = true;
+            pushLog("tyra đã khóa bài (ẩn bài tới khi lật).");
+            broadcastState();
+            render();
+            checkBothLockedAsHost();
+          }
+        } else if (msg.type === "ask_wuanz_dodge" && myRole === "wuanz") {
+          const tSkill = TYRA_SKILLS.find(s => s.id === msg.tSkillId);
+          pendingDodgeContext = { baseMsg: msg.baseMsg, tDmg: msg.tDmg, tSkill };
+          openDodgeModal(msg.baseMsg, msg.tDmg, tSkill);
+        } else if (msg.type === "dodge_choice" && myRole === "wuanz") {
+          resolveAfterDodgeDecision(msg.didDodge);
+        } else if (msg.type === "reset_request" && myRole === "wuanz") {
+          requestReset();
+        }
+      });
+    }
+
+    function getSkillDmgDisplay(sk) {
+      const bonusParts = [];
+      if (sk.bonusAbove3) bonusParts.push(`+${sk.bonusAbove3} (>3 Chg)`);
+      if (sk.critBonus) bonusParts.push(`+${sk.critBonus} Crit`);
+      return bonusParts.length ? `${sk.dmg} (${bonusParts.join(", ")})` : `${sk.dmg}`;
+    }
+
+    function renderInspectPanel(sk, charObj, isTyra) {
+      const panel = document.getElementById("inspectPanel");
+      if (!sk) {
+        panel.innerHTML = `<div class="inspect-card">Chưa có lá bài nào được chọn.</div>`;
+        return;
+      }
+      const chk = canUseSkill(charObj, sk, isTyra);
+      const sinInfo = SIN_COLOR_MAP[sk.sin] || { label: sk.sin };
+      const cdLeft = charObj.lockout[sk.id] || 0;
+      const statsSummary = isTyra
+        ? `Charge: ${charObj.charges} · Tốn: ${sk.cost || 0} Chg · CD: ${cdLeft}t`
+        : `Dodge: ${charObj.dodges}/5 · CD: ${cdLeft}t`;
+
+      panel.innerHTML = `
+        <div class="inspect-card">
+          <div class="inspect-head">
+            <img class="inspect-thumb" src="${sk.img}" alt="${sk.enName}" onerror="this.style.display='none'" />
+            <div>
+              <div class="mc-font" style="font-weight:bold;font-size:11px;color:#facc15;overflow-wrap:anywhere;">${sk.enName}</div>
+              <div class="mc-font" style="font-size:9px;color:#cbd5e1;margin-top:4px;overflow-wrap:anywhere;">${sk.viName} · ${sinInfo.label}</div>
+            </div>
+          </div>
+          <div class="inspect-row"><span class="inspect-label">Tên</span><span class="inspect-val">${sk.enName} / ${sk.viName}</span></div>
+          <div class="inspect-row"><span class="inspect-label">Sát thương (ST)</span><span class="inspect-val">${getSkillDmgDisplay(sk)}</span></div>
+          <div class="inspect-row"><span class="inspect-label">Cách tấn công</span><span class="inspect-val">${sk.attackStyle}</span></div>
+          <div class="inspect-row"><span class="inspect-label">Kiểu tấn công</span><span class="inspect-val">${sk.type}</span></div>
+          <div class="inspect-row"><span class="inspect-label">Hệ</span><span class="inspect-val">${sk.sin} (${sinInfo.label})</span></div>
+          <div class="inspect-row"><span class="inspect-label">Chỉ số</span><span class="inspect-val">${statsSummary}</span></div>
+          <div class="inspect-row"><span class="inspect-label">Trạng thái</span><span class="inspect-val">${chk.ok ? "Sẵn sàng" : chk.reason}</span></div>
+        </div>
+      `;
+    }
+
+    function renderCardsSection() {
+      const panel = document.getElementById("cardsPanel");
+      const isW = myRole === "wuanz";
+      const skills = isW ? WUANZ_SKILLS : TYRA_SKILLS;
+      const charObj = isW ? state.wuanz : state.tyra;
+      const selectedId = isW ? localPick.w : localPick.t;
+      const isLocked = isW ? localPick.lockedW : localPick.lockedT;
+
+      let html = `<h3>Bộ bài của bạn (${isW ? "Wuanz" : "tyra"}) — ${isLocked ? "Đã khóa bài" : "Đang chọn"}</h3><div class="cards-grid">`;
+      skills.forEach(sk => {
+        const chk = canUseSkill(charObj, sk, !isW);
+        const disabled = !chk.ok || isLocked || state.phase !== "pick";
+        const sinInfo = SIN_COLOR_MAP[sk.sin] || { cls: "sin-sloth" };
+        html += `
+          <button type="button" class="page-card ${sinInfo.cls} ${selectedId === sk.id ? "selected" : ""}"
+            ${disabled ? "disabled" : ""} onclick="selectCard('${sk.id}')">
+            <div class="card-title-box">
+              <div class="card-en-name mc-font">${sk.enName}</div>
+              <div class="card-vi-name mc-font">${sk.viName}</div>
+            </div>
+            <div class="card-sigil-wrap">
+              <img class="card-sigil-img" src="${sk.img}" alt="${sk.enName}"
+                onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+              <svg class="card-sigil-svg" style="display:none;" viewBox="0 0 80 80" fill="none" stroke-width="2.2">
+                <circle cx="40" cy="18" r="8" />
+                <path d="M22 36 H58 L48 52 H32 Z" />
+                <path d="M28 58 L40 70 L52 58" />
+              </svg>
+            </div>
+            <div class="card-footer">
+              <div class="card-dmg-corner mc-font">ST ${sk.dmg}${sk.critBonus ? "+" : sk.bonusAbove3 ? "+" : ""}</div>
+              <div class="card-status-corner mc-font">${chk.ok ? sk.type : chk.reason}</div>
+            </div>
+          </button>
+        `;
+      });
+      html += `</div><p style="font-size:12px;color:#94a3b8;margin-top:10px;">
+        ${isW ? "Bấm vào lá bài để xem chi tiết ở cột giữa. Khi bị trúng đòn của tyra, bảng chọn Né sẽ hiện trên máy của bạn." : "Bấm vào lá bài để xem chi tiết ở cột giữa. Chỉ Wuanz mới có khả năng né; bạn vẫn thấy số Dodge của Wuanz ở cột bên phải."}
+      </p>`;
+      panel.innerHTML = html;
+
+      const activeSkill = skills.find(s => s.id === selectedId) || skills[0];
+      renderInspectPanel(activeSkill, charObj, !isW);
+    }
+
+    function selectCard(id) {
+      if (myRole === "wuanz") localPick.w = id;
+      else localPick.t = id;
+      render();
+    }
+
+    function renderCharCard(c) {
+      const pct = Math.max(0, Math.round((c.hp / c.maxHp) * 100));
+      const extraInfo = c.charges !== undefined
+        ? `Charges: <b>${c.charges}</b>`
+        : `Dodges: <b>${c.dodges}/5</b>`;
+      return `
+        <div class="char-box">
+          <img class="avatar" src="${c.img}" alt="${c.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+          <div class="avatar mc-font" style="display:none;">${c.name.slice(0,2).toUpperCase()}</div>
+          <div style="flex:1;min-width:0;">
+            <div class="mc-font" style="font-size:10px;line-height:1.55;overflow-wrap:anywhere;">
+              <b>${c.name}</b><br/>
+              ${c.rank}<br/>
+              ${extraInfo}
+            </div>
+            <div class="hp-bar"><div class="hp-fill" style="width:${pct}%;"></div></div>
+            <div class="mc-font" style="font-size:9px;">HP: ${c.hp}/${c.maxHp}</div>
+          </div>
+        </div>
+        <div class="stats-grid mc-font" style="font-size:8.5px;line-height:1.55;">
+          <div class="stat-box">
+            <b>Kháng kiểu ST:</b><br/>
+            Slash ${c.resType.Slash >= 0 ? "+" : ""}${c.resType.Slash},
+            Pierce ${c.resType.Pierce >= 0 ? "+" : ""}${c.resType.Pierce},
+            Blunt ${c.resType.Blunt >= 0 ? "+" : ""}${c.resType.Blunt}
+          </div>
+          <div class="stat-box">
+            <b>Kháng Đặc tính:</b><br/>
+            Wrath ${c.resSin.Wrath >= 0 ? "+" : ""}${c.resSin.Wrath},
+            Pride ${c.resSin.Pride >= 0 ? "+" : ""}${c.resSin.Pride},
+            Sloth ${c.resSin.Sloth >= 0 ? "+" : ""}${c.resSin.Sloth}
+          </div>
+        </div>
+        <hr style="border-color:#262d3d; margin:12px 0;" />
+      `;
+    }
+
+    function renderThirdSlot() {
+      return `
+        <div class="third-slot mc-font" style="font-size:9.5px;line-height:1.55;color:#cbd5e1;">
+          <div><b>.....</b></div>
+          <div>3rd</div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const phaseText = state.phase === "waiting_dodge" ? "Đang chờ Wuanz quyết định Né" : "Chọn bài & Khóa bài";
+      document.getElementById("turnInfo").textContent =
+        `Turn ${state.turn} | ${phaseText} | tyra Charge: ${state.tyra.charges} | Wuanz Dodge: ${state.wuanz.dodges}`;
+      document.getElementById("lockBtn").disabled =
+        state.phase !== "pick" || (myRole === "wuanz" ? localPick.lockedW : localPick.lockedT);
+
+      renderCardsSection();
+      document.getElementById("rightPanel").innerHTML =
+        renderCharCard(state.wuanz) + renderCharCard(state.tyra) + renderThirdSlot();
+      document.getElementById("logBox").innerHTML = state.logs.map(l => `<div>${l}</div>`).join("");
+    }
+
+    state = createInitialState();
+    render();
+  </script>
+</body>
+</html>
